@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mouse - DisplayDeck</title>
+<title>Remote - DisplayDeck</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -22,11 +22,18 @@
   .buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
   .buttons .btn { height: 52px; touch-action: manipulation; }
   input[type=range] { width: 100%; accent-color: hsl(var(--primary)); }
+  #typing { width: 100%; min-height: 64px; resize: none; font-size: 16px; } /* 16px stops iOS zooming in on focus */
+  .keys { display: grid; gap: 6px; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); }
+  .keys .btn { height: 44px; padding: 0 4px; touch-action: manipulation; }
+  .keys .btn[aria-pressed="true"] { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+  details > summary { cursor: pointer; padding: 6px 0; font-weight: 500; }
+  details .keys { margin-top: 6px; }
 </style>
 </head>
 <body>
 <main class="stack">
   <p id="msg" class="status" role="status"></p>
+  <section id="mouseSection" class="stack" aria-label="Mouse">
   <div id="pad" class="pad muted" aria-label="Touchpad">
     Drag to move. Tap to click. Two fingers: tap to right-click, drag to scroll.
   </div>
@@ -44,19 +51,34 @@
     <label class="label" for="speed">Pointer speed</label>
     <input type="range" id="speed" min="0.5" max="4" step="0.1">
   </div>
-  <p class="muted small">Windows ignores a remote mouse on the lock screen, on permission prompts and over programs run as administrator.</p>
+  </section>
+
+  <section id="kbSection" class="stack" aria-label="Keyboard" hidden>
+    <div class="field">
+      <label class="label" for="typing">Keyboard</label>
+      <textarea class="input" id="typing" rows="2" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="enter" aria-describedby="typingHint"></textarea>
+      <p class="muted small" id="typingHint" style="margin:6px 0 0">Tap the box to open your keyboard. What you type goes straight to the PC.</p>
+    </div>
+    <div class="keys" id="modKeys" style="--cols:4" aria-label="Modifier keys (apply to the next key)"></div>
+    <div class="keys" id="mainKeys"></div>
+    <div class="keys" id="navKeys" style="--cols:3"></div>
+    <details id="fnBox"><summary>Function keys</summary><div class="keys" id="fnKeys" style="--cols:4"></div></details>
+    <details id="shortBox"><summary>Shortcuts</summary><div class="keys" id="shortKeys" style="--cols:3"></div></details>
+    <details id="moreBox"><summary>Media and system keys</summary><div class="keys" id="moreKeys" style="--cols:3"></div></details>
+  </section>
+  <p class="muted small">Windows ignores remote input on the lock screen, on permission prompts and over programs run as administrator. Ctrl+Alt+Delete cannot be sent.</p>
 </main>
 
 <script src="/app.js"></script>
 <script>
 const pad = $('pad');
-let enabled = false, queue = [], sending = false, dragging = false;
+let mouseOn = false, keyboardOn = false, queue = [], sending = false, dragging = false;
 
 function say(text, kind = '') { $('msg').className = 'status ' + kind; $('msg').textContent = text; }
 
 // One request at a time. While it is on the way, movement adds up, so a slow network never builds a backlog.
 function push(ev) {
-  if (!enabled) return;
+  if (!(ev.key !== undefined || ev.text !== undefined ? keyboardOn : mouseOn)) return;
   const last = queue[queue.length - 1];
   if (ev.move && last && last.move) { last.move[0] += ev.move[0]; last.move[1] += ev.move[1]; }
   else if (ev.scroll && last && last.scroll) { last.scroll[0] += ev.scroll[0]; last.scroll[1] += ev.scroll[1]; }
@@ -137,16 +159,108 @@ $('dragBtn').addEventListener('click', () => setDrag(!dragging));
 setInterval(() => { if (dragging && !document.hidden) push({ keep: true }); }, 3000);
 document.addEventListener('visibilitychange', () => { if (document.hidden && dragging) setDrag(false); else if (!document.hidden) refresh(); });
 
+// ---------- the keyboard ----------
+const MODS = [['ctrl', 'Ctrl'], ['alt', 'Alt'], ['shift', 'Shift'], ['win', 'Win']];
+const held = new Set(); // modifiers waiting for the next key
+function paintMods() {
+  $('modKeys').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(held.has(b.dataset.mod))));
+}
+function releaseMods() { held.clear(); paintMods(); }
+// Sends one named key. Without its own modifiers it takes whichever are waiting, then lets them go.
+function tapKey(key, mods) {
+  push({ key, mods: mods || [...held] });
+  if (!mods) releaseMods();
+}
+// A key button must not take the focus, or the phone's keyboard closes.
+function keyButton(label, onPress, name) {
+  return el('button', { type: 'button', class: 'btn outline sm', 'aria-label': name || label, onpointerdown: (e) => e.preventDefault(), onclick: onPress }, label);
+}
+// Each entry: [label, key, fixed modifiers, spoken name]
+function fill(id, list) {
+  $(id).append(...list.map(([label, key, mods, name]) => keyButton(label, () => tapKey(key, mods), name)));
+}
+$('modKeys').append(...MODS.map(([mod, label]) => {
+  const b = keyButton(label, () => { if (!held.delete(mod)) held.add(mod); paintMods(); });
+  b.dataset.mod = mod; b.setAttribute('aria-pressed', 'false');
+  return b;
+}));
+fill('mainKeys', [['Esc', 'Escape'], ['Tab', 'Tab'], ['Enter', 'Enter'], ['⌫', 'Backspace', null, 'Backspace'], ['Del', 'Delete', null, 'Delete']]);
+fill('navKeys', [['Home', 'Home'], ['↑', 'Up', null, 'Up arrow'], ['PgUp', 'PageUp', null, 'Page up'],
+  ['←', 'Left', null, 'Left arrow'], ['↓', 'Down', null, 'Down arrow'], ['→', 'Right', null, 'Right arrow'],
+  ['End', 'End'], ['Ins', 'Insert', null, 'Insert'], ['PgDn', 'PageDown', null, 'Page down']]);
+fill('fnKeys', Array.from({ length: 12 }, (_, i) => ['F' + (i + 1), 'F' + (i + 1)]));
+fill('shortKeys', [['Copy', 'C', ['ctrl']], ['Paste', 'V', ['ctrl']], ['Cut', 'X', ['ctrl']], ['Undo', 'Z', ['ctrl']], ['Select all', 'A', ['ctrl']], ['Save', 'S', ['ctrl']],
+  ['Alt+Tab', 'Tab', ['alt']], ['Alt+F4', 'F4', ['alt']], ['Desktop', 'D', ['win']], ['Task view', 'Tab', ['win']], ['Task Manager', 'Escape', ['ctrl', 'shift']], ['Run', 'R', ['win']]]);
+fill('moreKeys', [['Previous', 'MediaPrevious'], ['Play / pause', 'MediaPlayPause'], ['Next', 'MediaNext'], ['Volume −', 'VolumeDown', null, 'Volume down'], ['Mute', 'VolumeMute'], ['Volume +', 'VolumeUp', null, 'Volume up'],
+  ['Start', 'Win'], ['Menu', 'Menu'], ['Caps Lock', 'CapsLock'], ['Print Screen', 'PrintScreen']]);
+for (const id of ['fnBox', 'shortBox', 'moreBox']) {
+  $(id).open = prefs.get('remote.' + id, false);
+  $(id).addEventListener('toggle', () => prefs.set('remote.' + id, $(id).open));
+}
+
+// Phone keyboards do not report reliable key presses, so the box is watched instead: whatever changed in it is sent
+// as backspaces and then new text. An invisible character stays at the start so that Backspace on an "empty" box
+// still changes something.
+const MARK = '\u200b';
+const typing = $('typing');
+let seen = MARK;
+function resetBox() { typing.value = MARK; seen = MARK; }
+// Returns true when the first character went out as a key with modifiers: it was never typed on the PC.
+function typeText(text) {
+  const chars = Array.from(text);
+  let combined = false;
+  if (held.size && chars.length) {
+    const c = chars[0];
+    const key = /^[a-z0-9]$/i.test(c) ? c.toUpperCase() : c === ' ' ? 'Space' : c === '\n' ? 'Enter' : null;
+    if (key) { tapKey(key); chars.shift(); combined = true; } else releaseMods();
+  }
+  for (let i = 0; i < chars.length; i += 200) push({ text: chars.slice(i, i + 200).join('') });
+  return combined;
+}
+typing.addEventListener('input', (e) => {
+  const before = Array.from(seen), now = Array.from(typing.value);
+  let same = 0;
+  while (same < before.length && same < now.length && before[same] === now[same]) same++;
+  let gone = before.length - same;
+  if (same === 0 && before.length > 1) gone--; // the whole box was cleared: its invisible first character is not on the PC
+  for (let i = 0; i < Math.min(gone, 100); i++) tapKey('Backspace', held.size ? null : []);
+  const added = now.slice(same).join('').split(MARK).join('');
+  seen = typing.value;
+  // After a key combination, empty the box: that letter is not on the PC, so deleting it must not send Backspace.
+  if (added && typeText(added)) return resetBox();
+  if (!e.isComposing && (!typing.value.startsWith(MARK) || typing.value.endsWith('\n') || typing.value.length > 200)) resetBox();
+});
+// A real keyboard on a computer's browser: keys that do not change the box are sent as they are pressed.
+const BROWSER_KEYS = { Escape: 'Escape', Tab: 'Tab', Delete: 'Delete', Insert: 'Insert', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown',
+  ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right' };
+typing.addEventListener('keydown', (e) => {
+  let key = BROWSER_KEYS[e.key] || (/^F([1-9]|1[0-2])$/.test(e.key) ? e.key : null);
+  // AltGr types characters on many layouts; leave those to the box.
+  if (!key && (e.ctrlKey || e.altKey || e.metaKey) && !e.getModifierState('AltGraph')) {
+    key = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : /^Digit\d$/.test(e.code) ? e.code.slice(5) : e.key === 'Backspace' || e.key === 'Enter' ? e.key : null;
+  }
+  if (!key) return;
+  e.preventDefault();
+  const mods = [e.ctrlKey && 'ctrl', e.altKey && 'alt', e.shiftKey && 'shift', e.metaKey && 'win'].filter(Boolean);
+  tapKey(key, [...new Set([...mods, ...held])]);
+  releaseMods();
+});
+// Typing always happens at the end, where it matches what was sent.
+for (const ev of ['focus', 'click']) typing.addEventListener(ev, () => setTimeout(() => typing.setSelectionRange(typing.value.length, typing.value.length), 0));
+resetBox();
+
 $('speed').value = prefs.get('mouseSpeed', 1.6);
 $('speed').addEventListener('change', () => prefs.set('mouseSpeed', Number($('speed').value)));
 
 async function refresh() {
   try {
     const s = await api('/api/settings');
-    enabled = !!(s.settings && s.settings.remoteMouse);
-    pad.setAttribute('aria-disabled', String(!enabled));
-    document.querySelectorAll('.buttons .btn').forEach((b) => { b.disabled = !enabled; });
-    say(enabled ? '' : 'Remote mouse is off. Turn it on in DisplayDeck on the PC: Settings, or the tray menu.', enabled ? '' : 'err');
+    mouseOn = !!(s.settings && s.settings.remoteMouse);
+    keyboardOn = !!(s.settings && s.settings.remoteKeyboard);
+    $('mouseSection').hidden = !mouseOn;
+    $('kbSection').hidden = !keyboardOn;
+    const any = mouseOn || keyboardOn;
+    say(any ? '' : 'Remote control is off. Turn on the mouse or keyboard in DisplayDeck on the PC: Settings, or the tray menu.', any ? '' : 'err');
   } catch (e) { say(e.message, 'err'); }
 }
 renderShell('mouse');

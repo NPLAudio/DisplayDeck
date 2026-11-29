@@ -160,7 +160,8 @@ async function handle(req, res) {
       } catch (e) {
         return send(res, 400, { error: e.message });
       }
-      if (!config.get().remoteMouse) mouse.stop();
+      const now = config.get();
+      if (!now.remoteMouse || !now.remoteKeyboard) mouse.stop(); // lets go of anything held; starts again if still wanted
       return send(res, 200, { ...config.describe(), canEdit: true, version });
     }
   }
@@ -249,12 +250,12 @@ async function handle(req, res) {
     });
   }
 
-  // The remote mouse. Any signed-in device may use it, but only after it was turned on from this PC.
+  // The remote mouse and keyboard. Any signed-in device may use them, but only after they were turned on from this PC.
   if (req.method === 'POST' && url.pathname === '/api/mouse') {
     if (!sameOrigin(req)) return send(res, 403, { error: 'Cross-origin request refused' });
     // A JSON content type cannot be sent by another site's plain form.
     if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'Send JSON.' });
-    if (!cfg.remoteMouse) return send(res, 403, { error: 'Remote mouse is off. Turn it on in DisplayDeck on the PC (Settings, or the tray menu).' });
+    if (!cfg.remoteMouse && !cfg.remoteKeyboard) return send(res, 403, { error: mouse.OFF.mouse });
     try {
       const body = await readBody(req);
       return send(res, 200, { ok: true, sent: mouse.send(cfg, body.events) });

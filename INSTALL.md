@@ -103,9 +103,9 @@ Good to know:
 - To turn phone access off, untick **Allow other devices (phone)**.
 - If you prefer text, **Copy phone link** puts the same link on the clipboard.
 
-### Use the phone as a mouse (optional)
+### Use the phone as a mouse and keyboard (optional)
 
-Turn on **Allow remote mouse** in the tray menu (or under Settings), then open your phone link and choose the **Mouse** tab. Drag to move, tap to click, use two fingers to right-click or scroll. Turn it off again when you are done.
+Turn on **Allow remote mouse** and/or **Allow remote keyboard** in the tray menu (or under Settings), then open your phone link and choose the **Remote** tab. Drag to move, tap to click, use two fingers to right-click or scroll. Tap the keyboard box to type, and open the sections below it for function keys and shortcuts. Turn them off again when you are done.
 
 ## 5. Add it to your Stream Deck (optional)
 

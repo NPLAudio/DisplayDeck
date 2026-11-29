@@ -1,6 +1,6 @@
 'use strict';
-// Remote mouse: passes pointer events from a signed-in browser to a helper process that stays running while they
-// keep coming. Off unless turned on from the PC.
+// Remote mouse and keyboard: passes input from a signed-in browser to a helper process that stays running while it
+// keeps coming. Each is off unless turned on from the PC.
 
 const { spawn } = require('child_process');
 
@@ -14,10 +14,33 @@ const int = (v, limit) => {
   return Number.isFinite(n) ? Math.max(-limit, Math.min(limit, n)) : null;
 };
 
+const MAX_TEXT = 500;
+const MODIFIERS = ['ctrl', 'alt', 'shift', 'win'];
+const KEYS = new Set([
+  'Enter', 'Backspace', 'Tab', 'Escape', 'Space', 'CapsLock', 'Delete', 'Insert', 'Home', 'End', 'PageUp', 'PageDown',
+  'Left', 'Up', 'Right', 'Down', 'PrintScreen', 'Win', 'Menu',
+  'VolumeMute', 'VolumeDown', 'VolumeUp', 'MediaPrevious', 'MediaPlayPause', 'MediaNext',
+  ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',
+  ...Array.from({ length: 24 }, (_, i) => `F${i + 1}`),
+]);
+const isKeyboard = (line) => line.startsWith('k ') || line.startsWith('t ');
+
 // One event from the browser -> one command line for the helper, or null if it is not one we know.
 //   { move: [dx, dy] }   { scroll: [vertical, horizontal] }   { button: 'left', action: 'down' | 'up' | 'click' }
+//   { key: 'F5', mods: ['ctrl'] }   { text: 'typed characters' }
 function toLine(ev) {
   if (!ev || typeof ev !== 'object') return null;
+  if (typeof ev.text === 'string') {
+    // New lines and tabs are typed; other control characters are dropped. Sent encoded, so text stays on one line.
+    const text = ev.text.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '');
+    return text && text.length <= MAX_TEXT ? `t ${Buffer.from(text, 'utf8').toString('base64')}` : null;
+  }
+  if (typeof ev.key === 'string') {
+    const mods = ev.mods === undefined ? [] : ev.mods;
+    if (!KEYS.has(ev.key) || !Array.isArray(mods) || !mods.every((m) => MODIFIERS.includes(m))) return null;
+    const wanted = MODIFIERS.filter((m) => mods.includes(m));
+    return `k ${ev.key} ${wanted.join(',') || '-'}`;
+  }
   if (Array.isArray(ev.move)) {
     const x = int(ev.move[0], 4000), y = int(ev.move[1], 4000);
     return x === null || y === null ? null : `m ${x} ${y}`;
@@ -29,6 +52,11 @@ function toLine(ev) {
   if (BUTTONS.includes(ev.button) && ['down', 'up', 'click'].includes(ev.action)) return `b ${ev.button} ${ev.action}`;
   return null;
 }
+
+const OFF = {
+  mouse: 'Remote mouse is off. Turn it on in DisplayDeck on the PC (Settings, or the tray menu).',
+  keyboard: 'Remote keyboard is off. Turn it on in DisplayDeck on the PC (Settings, or the tray menu).',
+};
 
 let helper = null; // { child, ctl, held: Set, idleTimer, heldTimer }
 
@@ -58,6 +86,9 @@ function start(cfg) {
 function send(cfg, events) {
   if (!Array.isArray(events) || events.length > MAX_EVENTS) throw Object.assign(new Error('Send a list of at most 200 mouse events.'), { status: 400 });
   const lines = events.map(toLine).filter(Boolean);
+  // The mouse and the keyboard are turned on separately. A batch that needs one that is off is refused whole.
+  if (lines.some(isKeyboard) && !cfg.remoteKeyboard) throw Object.assign(new Error(OFF.keyboard), { status: 403 });
+  if (lines.some((l) => !isKeyboard(l)) && !cfg.remoteMouse) throw Object.assign(new Error(OFF.mouse), { status: 403 });
   // { keep: true } sends nothing to Windows; it says a held button is still wanted.
   const keep = !!helper && events.some((e) => e && e.keep === true);
   if (!lines.length && !keep) return 0;
@@ -83,4 +114,4 @@ function send(cfg, events) {
   return lines.length;
 }
 
-module.exports = { toLine, send, stop };
+module.exports = { toLine, send, stop, OFF, KEYS };

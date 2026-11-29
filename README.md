@@ -35,8 +35,8 @@ It is free and made in spare time. If it saves you a few clicks, a [coffee](http
 - **Shortcuts, programs and extras.** Give a profile its own keyboard shortcut, have it start programs or scripts when it
   is applied, and save HDR, Windows scaling and the wallpaper with it.
 - **Command line.** `DisplayDeckCli apply "Desk"` switches profiles from a shortcut, Task Scheduler or a game launcher.
-- **Remote mouse.** Optionally use your phone as the PC's mouse: a touchpad page with click, right-click, drag and
-  scroll. It is off until you turn it on at the PC.
+- **Remote mouse and keyboard.** Optionally use your phone as the PC's mouse and keyboard: a touchpad, your phone's
+  own keyboard for typing, function keys, arrows and shortcuts. Both are off until you turn them on at the PC.
 - **Undo.** Every layout change remembers the previous layout, so **Undo layout change** takes you back.
 - **Audio goes with the profile.** Give each profile a playback device and a spatial format (Off, Windows
   Sonic, Dolby Atmos, DTS, ...). Both switch together. The format list is read from the device itself, so
@@ -217,16 +217,26 @@ DisplayDeckCli undo
 
 `apply` ignores upper and lower case and starts DisplayDeck first if it is not running. It prints what went wrong, if anything, and sets the exit code: 0 worked, 1 failed, 2 unknown command or profile. The installer puts the tool on your PATH (open a new command prompt after installing); it also lives in `C:\Program Files\DisplayDeck\bin`. Point a desktop shortcut, a Task Scheduler task or a game launcher's "run before launch" at it.
 
-### 10. Use your phone as the mouse
+### 10. Use your phone as the mouse and keyboard
 
-On the PC, turn on **Allow remote mouse** (tray menu, or Settings) and **Allow other devices (phone)**. Open your phone link; there is now a **Mouse** tab.
+On the PC, turn on **Allow remote mouse**, **Allow remote keyboard**, or both (tray menu, or Settings), and **Allow other devices (phone)**. Open your phone link; there is now a **Remote** tab.
+
+**Mouse**
 
 - Drag on the touchpad to move the pointer. Tap to click.
 - Tap with two fingers to right-click, drag with two fingers to scroll.
 - **Hold to drag** presses and holds the left button until you press **Release**. If the phone sleeps or loses the network, the PC lets the button go by itself.
 - **Pointer speed** changes how far the pointer goes for the same swipe.
 
-Windows ignores a remote mouse on the lock screen, on permission prompts and over programs run as administrator. There is no remote keyboard. Turn it off when you are not using it.
+**Keyboard**
+
+- Tap the **Keyboard** box to open your phone's keyboard. What you type appears on the PC, including accents and emoji.
+- **Ctrl**, **Alt**, **Shift** and **Win** apply to the next key: press **Ctrl**, then type c, to copy.
+- Keys for Esc, Tab, Enter, Backspace, Delete, the arrows, Home, End, Page Up and Page Down.
+- Open **Function keys** for F1 to F12, **Shortcuts** for Copy, Paste, Alt+Tab, Task Manager and more, and **Media and system keys** for play, volume, Start, Caps Lock and Print Screen.
+- On a computer's browser, arrows, function keys and most Ctrl and Alt combinations pressed in the box are passed on; a few belong to the browser itself.
+
+Windows ignores remote input on the lock screen, on permission prompts and over programs run as administrator, and Ctrl+Alt+Delete cannot be sent. Turn both off when you are not using them.
 
 ## HomeKit (Homebridge)
 
@@ -272,7 +282,7 @@ Deck host and a stub DisplayDeck server, so nothing real is changed.
   rule only admits machines on your own subnet. Do not forward the port to the internet; for access away
   from home use a VPN such as Tailscale.
 - Changing settings, deleting profiles, choosing the programs a profile runs and opening file dialogs are only allowed from the PC itself.
-- The remote mouse is off by default and can only be turned on at the PC. While it is on, anyone with your phone link can click on this PC. The connection on your network is not encrypted, so use it only on a network you trust.
+- The remote mouse and keyboard are off by default and can only be turned on at the PC. While one is on, anyone with your phone link can click or type on this PC; with the keyboard on, that means they can run anything you can. The connection on your network is not encrypted, so what you type can be read by others on it. Use these only on a network you trust, never type passwords through them on a network you do not control, and turn them off afterwards.
 - The server only answers to this PC's IP address, its computer name or `localhost`, so another website cannot reach it by pointing its own domain name at your PC.
 
 ## Settings and data

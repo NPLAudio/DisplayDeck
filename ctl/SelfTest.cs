@@ -214,7 +214,18 @@ namespace DisplayDeck.Ctl
             List<MouseStep> sc = Mouse.Parse("w -120 0");
             Check(sc.Count == 1 && sc[0].Flags == Mouse.Wheel && sc[0].Data == -120, "a scroll command");
             Check(Mouse.Parse("m 999999 -999999")[0].Dx == 4000 && Mouse.Parse("w 99999 0")[0].Data == 1200, "large values are limited");
-            Check(Mouse.Parse("m 0 0").Count == 0 && Mouse.Parse("m 1").Count == 0 && Mouse.Parse("m a b").Count == 0 && Mouse.Parse("b side down").Count == 0 && Mouse.Parse("k 1 2").Count == 0 && Mouse.Parse(null).Count == 0, "anything else does nothing");
+            Check(Mouse.Parse("m 0 0").Count == 0 && Mouse.Parse("m 1").Count == 0 && Mouse.Parse("m a b").Count == 0 && Mouse.Parse("b side down").Count == 0 && Mouse.Parse("z 1 2").Count == 0 && Mouse.Parse(null).Count == 0, "anything else does nothing");
+
+            // remote keyboard
+            List<MouseStep> combo = Mouse.Parse("k C ctrl,shift");
+            Check(combo.Count == 6 && combo[0].Key == 0x11 && combo[1].Key == 0x10 && combo[2].Key == 'C' && (combo[3].Flags & Mouse.KeyUp) != 0 && combo[4].Key == 0x10 && combo[5].Key == 0x11, "modifiers wrap the key and are released in reverse order");
+            List<MouseStep> f5 = Mouse.Parse("k F5 -");
+            Check(f5.Count == 2 && f5[0].Key == 0x74 && (f5[1].Flags & Mouse.KeyUp) != 0, "a function key is pressed and released");
+            Check((Mouse.Parse("k Left -")[0].Flags & Mouse.ExtendedKey) != 0 && Mouse.Parse("k F24 -")[0].Key == 0x87, "arrow keys are marked extended; F24 is known");
+            List<MouseStep> typed = Mouse.Parse("t " + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("aé\n")));
+            Check(typed.Count == 6 && typed[0].Scan == 'a' && typed[0].Flags == Mouse.Unicode && typed[2].Scan == 'é' && typed[4].Key == 0x0D, "text is typed as characters, with Enter for a new line");
+            Check(Mouse.Parse("t " + Convert.ToBase64String(new byte[] { 1, 7, 27 })).Count == 0 && Mouse.Parse("t !!!").Count == 0, "control characters and bad text do nothing");
+            Check(Mouse.Parse("k F25 -").Count == 0 && Mouse.Parse("k Sleep -").Count == 0 && Mouse.Parse("k a -").Count == 0 && Mouse.Parse("k C hyper").Count == 0, "unknown keys and modifiers do nothing");
 
             Dictionary<string, object> r = new Dictionary<string, object>();
             r["passed"] = passed;

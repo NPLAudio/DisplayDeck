@@ -102,7 +102,7 @@ format, a single UAC prompt appears for that step.
 | `DELETE /api/profiles/<name>` | delete a profile and its audio file (this PC only) |
 | `POST /api/undo-layout` | go back to the layout before the last apply |
 | `POST /api/options/<name>` | a profile's shortcut, programs and saved extras (this PC only); see below |
-| `POST /api/mouse` `{events}` | remote mouse (only when turned on from the PC); see below |
+| `POST /api/mouse` `{events}` | remote mouse and keyboard (only when turned on from the PC); see below |
 | `GET /api/hotkeys` | the profile shortcuts, for the tray to register |
 | `POST /api/hotkeys/report` | the tray reports shortcuts Windows refused (this PC only) |
 | `GET /api/audio-devices` | active playback devices, the default, and each device's spatial formats |
@@ -136,9 +136,14 @@ Every state-changing request refuses cross-origin calls, and `apply` only accept
 
 `DisplayDeckCli.exe` (in `bin`) is a console tool over the same API: `apply <profile>`, `list`, `current`, `undo`, `open`.
 
-## Remote mouse
+## Remote mouse and keyboard
 
-Off unless `remoteMouse` is true in the settings, which only this PC can change. `POST /api/mouse` needs a JSON content type, the same origin and a signed-in device. `events` is a list of up to 200 of `{ "move": [dx, dy] }`, `{ "scroll": [vertical, horizontal] }` (120 is one notch), `{ "button": "left" | "right" | "middle", "action": "down" | "up" | "click" }` and `{ "keep": true }`. They go, in order, to one long-running `DisplayDeckCtl mouse serve` process, which stops after a minute without input. A button still held after 8 quiet seconds is released.
+Each is off unless its setting (`remoteMouse`, `remoteKeyboard`) is true, and only this PC can change them. `POST /api/mouse` needs a JSON content type, the same origin and a signed-in device. `events` is a list of up to 200 of:
+
+- mouse: `{ "move": [dx, dy] }`, `{ "scroll": [vertical, horizontal] }` (120 is one notch), `{ "button": "left" | "right" | "middle", "action": "down" | "up" | "click" }`, `{ "keep": true }`
+- keyboard: `{ "text": "up to 500 characters" }` (new lines press Enter), `{ "key": "F5", "mods": ["ctrl", "alt", "shift", "win"] }`. Keys are A to Z, 0 to 9, F1 to F24, Enter, Backspace, Tab, Escape, Space, CapsLock, Delete, Insert, Home, End, PageUp, PageDown, Left, Up, Right, Down, PrintScreen, Win, Menu, VolumeMute, VolumeDown, VolumeUp, MediaPrevious, MediaPlayPause and MediaNext.
+
+A batch containing a kind that is off is refused whole. Events go, in order, to one long-running `DisplayDeckCtl mouse serve` process, which stops after a minute without input. A key press and its release are sent together, so keys cannot stick; a mouse button still held after 8 quiet seconds is released. Nothing typed is written to disk or logged.
 
 Every request must name the server by an IP address, `localhost`, this computer's name (also `.local`, `.lan`, `.home`) or its Tailscale name; anything else is refused (this blocks DNS rebinding).
 

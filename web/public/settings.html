@@ -40,13 +40,17 @@
 
   <section class="card">
     <div class="card-header">
-      <h2 class="card-title">Remote mouse</h2>
-      <p class="card-description">Use a phone or another computer's browser as this PC's mouse.</p>
+      <h2 class="card-title">Remote control</h2>
+      <p class="card-description">Use a phone or another computer's browser as this PC's mouse and keyboard.</p>
     </div>
-    <div class="card-content">
+    <div class="card-content stack">
       <div class="check">
         <input type="checkbox" id="mouseOn" disabled>
-        <label for="mouseOn"><strong>Allow remote mouse</strong><span class="muted small">Anyone with your phone link can then move the pointer and click on this PC. Leave it off when you are not using it.</span></label>
+        <label for="mouseOn"><strong>Allow remote mouse</strong><span class="muted small">Anyone with your phone link can then move the pointer and click on this PC.</span></label>
+      </div>
+      <div class="check">
+        <input type="checkbox" id="keyboardOn" disabled>
+        <label for="keyboardOn"><strong>Allow remote keyboard</strong><span class="muted small">Anyone with your phone link can then type on this PC, which means they can run anything you can. Leave it off when you are not using it.</span></label>
       </div>
       <p id="mouseMsg" class="status" role="status"></p>
     </div>
@@ -85,7 +89,8 @@ function describeSettings(s) {
     + (lock.profilesDir ? ' (set by the PROFILES_DIR environment variable)' : '');
   $('ver').textContent = s.version ? 'v' + s.version : '';
   $('mouseOn').checked = !!s.settings.remoteMouse;
-  $('mouseOn').disabled = !s.canEdit;
+  $('keyboardOn').checked = !!s.settings.remoteKeyboard;
+  $('mouseOn').disabled = $('keyboardOn').disabled = !s.canEdit;
   const ro = !s.canEdit;
   ['setProfiles', 'browseProfiles', 'setSave', 'setReset'].forEach((id) => { $(id).disabled = ro || (lock.profilesDir && id !== 'browseProfiles' ? true : false); });
   if (ro) setMsg('Settings can only be changed from the PC running DisplayDeck.');
@@ -112,14 +117,16 @@ $('browseProfiles').addEventListener('click', async () => {
   $('browseProfiles').disabled = false;
 });
 
-$('mouseOn').addEventListener('change', async () => {
-  const want = $('mouseOn').checked;
-  try {
-    describeSettings(await postJson('/api/settings', { remoteMouse: want }));
-    $('mouseMsg').className = 'status ok';
-    $('mouseMsg').textContent = want ? 'On. Devices that open your phone link now have a Mouse tab.' : 'Off.';
-  } catch (e) { $('mouseOn').checked = !want; $('mouseMsg').className = 'status err'; $('mouseMsg').textContent = e.message; }
-});
+for (const [id, key] of [['mouseOn', 'remoteMouse'], ['keyboardOn', 'remoteKeyboard']]) {
+  $(id).addEventListener('change', async () => {
+    const want = $(id).checked;
+    try {
+      describeSettings(await postJson('/api/settings', { [key]: want }));
+      $('mouseMsg').className = 'status ok';
+      $('mouseMsg').textContent = want ? 'On. Devices that open your phone link now have a Remote tab.' : 'Off.';
+    } catch (e) { $(id).checked = !want; $('mouseMsg').className = 'status err'; $('mouseMsg').textContent = e.message; }
+  });
+}
 
 $('themeSel').value = prefs.get('theme', 'system');
 $('themeSel').addEventListener('change', () => { prefs.set('theme', $('themeSel').value); applyTheme($('themeSel').value); });

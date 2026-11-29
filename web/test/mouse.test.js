@@ -155,3 +155,52 @@ test('the Mouse page is served', { skip }, async () => {
     assert.match(r.text, /id="pad"/);
   });
 });
+
+// ---------- the keyboard ----------
+
+const typed = (text) => `t ${Buffer.from(text, 'utf8').toString('base64')}`;
+
+test('keys and text become commands; unknown keys, modifiers and control characters do not', () => {
+  assert.equal(toLine({ key: 'F5' }), 'k F5 -');
+  assert.equal(toLine({ key: 'C', mods: ['shift', 'ctrl'] }), 'k C ctrl,shift');
+  assert.equal(toLine({ text: 'Hi there\n' }), typed('Hi there\n'));
+  assert.equal(toLine({ text: 'a\u0007b\u001bc' }), typed('abc'));
+  for (const bad of [{ key: 'F25' }, { key: 'Sleep' }, { key: 'a' }, { key: 'C', mods: ['hyper'] }, { key: 'C', mods: 'ctrl' }, { key: 'C\nb left click' }, { text: '' }, { text: '\u0001' }, { text: 'x'.repeat(501) }]) {
+    assert.equal(toLine(bad), null, JSON.stringify(bad));
+  }
+  // text with new lines stays one command line
+  assert.ok(!toLine({ text: 'a\nb left down' }).includes('\n'));
+});
+
+test('the keyboard is turned on separately from the mouse', { skip }, async () => {
+  await withServer({}, async (port, lines, until) => {
+    await on(port); // mouse only
+    const refused = await send(port, [{ move: [1, 1] }, { text: 'hello' }]);
+    assert.equal(refused.status, 403);
+    assert.match(refused.json.error, /Remote keyboard is off/);
+    await sleep(200);
+    assert.deepEqual(lines(), [], 'nothing from the refused batch was sent');
+
+    await request(port, 'POST', '/api/settings', { remoteMouse: false, remoteKeyboard: true });
+    const mouseNow = await send(port, [{ button: 'left', action: 'click' }]);
+    assert.equal(mouseNow.status, 403);
+    assert.match(mouseNow.json.error, /Remote mouse is off/);
+    assert.equal((await send(port, [{ text: 'hello' }, { key: 'Enter' }, { key: 'V', mods: ['ctrl'] }])).json.sent, 3);
+    assert.deepEqual(await until((l) => l.length >= 3), [`mouse ${typed('hello')}`, 'mouse k Enter -', 'mouse k V ctrl']);
+
+    await request(port, 'POST', '/api/settings', { remoteKeyboard: false });
+    assert.equal((await send(port, [{ text: 'x' }])).status, 403);
+    assert.equal((await request(port, 'POST', '/api/settings', { remoteKeyboard: 1 })).status, 400);
+  });
+});
+
+test('every key on the page is one the server accepts', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'mouse.html'), 'utf8');
+  const sent = [];
+  for (const block of page.matchAll(/fill\('(mainKeys|navKeys|shortKeys|moreKeys)', (\[[\s\S]*?\])\);/g)) {
+    for (const [, key, mods] of Function('return ' + block[2])()) sent.push({ key, mods: mods || [] });
+  }
+  for (let i = 1; i <= 12; i++) sent.push({ key: `F${i}` });
+  assert.ok(sent.length > 40, `found ${sent.length}`);
+  for (const ev of sent) assert.ok(toLine(ev), JSON.stringify(ev));
+});

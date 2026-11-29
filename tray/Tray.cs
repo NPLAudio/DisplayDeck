@@ -349,31 +349,39 @@ namespace DisplayDeck
             Balloon("DisplayDeck", on ? "Other devices on your network can now connect. Use Copy phone link." : "Only this PC can connect now.", ToolTipIcon.Info);
         }
 
-        // The server keeps this with its other settings; the menu reads it and asks the server to change it.
-        bool RemoteMouseEnabled()
+        void AddRemoteToggle(string text, string key, string what)
+        {
+            ToolStripMenuItem item = new ToolStripMenuItem(text);
+            item.Checked = SettingOn(key);
+            item.Click += delegate { SetRemote(key, what, !SettingOn(key)); };
+            menu.Items.Add(item);
+        }
+
+        // The server keeps these with its other settings; the menu reads them and asks the server to change them.
+        bool SettingOn(string key)
         {
             try
             {
                 string f = Path.Combine(DataDir(), "settings.json");
                 if (!File.Exists(f)) return false;
                 Dictionary<string, object> d = new JavaScriptSerializer().DeserializeObject(File.ReadAllText(f)) as Dictionary<string, object>;
-                return d != null && d.ContainsKey("remoteMouse") && d["remoteMouse"] is bool && (bool)d["remoteMouse"];
+                return d != null && d.ContainsKey(key) && d[key] is bool && (bool)d[key];
             }
             catch (Exception) { return false; }
         }
 
-        void SetRemoteMouse(bool on)
+        void SetRemote(string key, string what, bool on)
         {
             ThreadPool.QueueUserWorkItem(delegate
             {
                 try
                 {
-                    Http("POST", "api/settings", 5000, on ? "{\"remoteMouse\":true}" : "{\"remoteMouse\":false}");
+                    Http("POST", "api/settings", 5000, "{\"" + key + "\":" + (on ? "true" : "false") + "}");
                     Balloon("DisplayDeck", on
-                        ? (LanEnabled() ? "Remote mouse is on. Open your phone link and use the Mouse tab." : "Remote mouse is on. Turn on \"Allow other devices\" to use it from a phone.")
-                        : "Remote mouse is off.", ToolTipIcon.Info);
+                        ? what + (LanEnabled() ? " is on. Open your phone link and use the Remote tab." : " is on. Turn on \"Allow other devices\" to use it from a phone.")
+                        : what + " is off.", ToolTipIcon.Info);
                 }
-                catch (Exception ex) { Balloon("Could not change the remote mouse setting", ex.Message, ToolTipIcon.Error); }
+                catch (Exception ex) { Balloon("Could not change the setting", ex.Message, ToolTipIcon.Error); }
             });
         }
 
@@ -513,10 +521,8 @@ namespace DisplayDeck
                 }
             }
             // Shown here as well as under Settings, so it is always one click away to switch off.
-            ToolStripMenuItem mouse = new ToolStripMenuItem("Allow remote mouse");
-            mouse.Checked = RemoteMouseEnabled();
-            mouse.Click += delegate { SetRemoteMouse(!RemoteMouseEnabled()); };
-            menu.Items.Add(mouse);
+            AddRemoteToggle("Allow remote mouse", "remoteMouse", "Remote mouse");
+            AddRemoteToggle("Allow remote keyboard", "remoteKeyboard", "Remote keyboard");
             string plugin = Path.Combine(root, @"streamdeck\com.nplaudio.displaydeck.streamDeckPlugin");
             if (File.Exists(plugin) && StreamDeckInstalled())
             {
