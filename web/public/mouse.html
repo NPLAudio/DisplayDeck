@@ -72,7 +72,8 @@
 <script src="/app.js"></script>
 <script>
 const pad = $('pad');
-let mouseOn = false, keyboardOn = false, queue = [], sending = false, dragging = false;
+let mouseOn = false, keyboardOn = false, queue = [], inFlight = null, dragging = false;
+const SEND_TIMEOUT_MS = 4000;
 
 function say(text, kind = '') { $('msg').className = 'status ' + kind; $('msg').textContent = text; }
 
@@ -85,14 +86,34 @@ function push(ev) {
   else queue.push(ev);
   pump();
 }
+// A request that never answers (Wi-Fi blip, a phone that napped) is given up on, or everything after it would wait
+// behind it for ever.
 async function pump() {
-  if (sending || !queue.length) return;
-  sending = true;
+  if (inFlight || !queue.length) return;
+  const request = inFlight = new AbortController();
+  const timer = setTimeout(() => request.abort(), SEND_TIMEOUT_MS);
   const events = queue.splice(0, 100);
-  try { await postJson('/api/mouse', { events }); say(''); }
-  catch (e) { queue = []; say(e.message, 'err'); }
-  sending = false;
+  try {
+    await api('/api/mouse', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ events }), signal: request.signal });
+    say('');
+  } catch (e) {
+    if (inFlight === request) {
+      queue = []; // old movement and half-typed text must not arrive late
+      const lost = request.signal.aborted || e instanceof TypeError;
+      say(lost ? 'Lost the connection to the PC for a moment, so the last input was not sent. Carry on to try again.' : e.message, 'err');
+      if (lost && dragging) showDrag(false); // the PC lets a held button go by itself
+    }
+  }
+  clearTimeout(timer);
+  if (inFlight === request) inFlight = null;
   pump();
+}
+// Coming back to the page: drop whatever was still on its way when it went to sleep.
+function restart() {
+  const old = inFlight;
+  inFlight = null; queue = [];
+  if (old) old.abort();
+  points.clear(); gesture = null; pad.classList.remove('active');
 }
 const click = (button) => push({ button, action: 'click' });
 
@@ -103,6 +124,9 @@ let gesture = null;       // { fingers, travelled, started, carryX, carryY, scro
 pad.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (e.pointerType === 'mouse' && e.button !== 0) return;
+  // The first finger down means no other is: forget any whose lifting was never reported, or one finger would
+  // count as two and the pointer would stop moving.
+  if (e.isPrimary) { points.clear(); gesture = null; }
   pad.setPointerCapture(e.pointerId);
   points.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (!gesture) gesture = { fingers: 0, travelled: 0, started: Date.now(), carryX: 0, carryY: 0, scrollCarry: [0, 0] };
@@ -139,6 +163,7 @@ function lift(e, cancelled) {
 }
 pad.addEventListener('pointerup', (e) => lift(e, false));
 pad.addEventListener('pointercancel', (e) => lift(e, true));
+pad.addEventListener('lostpointercapture', (e) => lift(e, true)); // after pointerup this finds nothing to do
 pad.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- buttons ----------
@@ -148,8 +173,11 @@ $('middleBtn').addEventListener('click', () => click('middle'));
 $('upBtn').addEventListener('click', () => push({ scroll: [360, 0] }));
 $('downBtn').addEventListener('click', () => push({ scroll: [-360, 0] }));
 function setDrag(on) {
-  dragging = on;
+  showDrag(on);
   push({ button: 'left', action: on ? 'down' : 'up' });
+}
+function showDrag(on) {
+  dragging = on;
   $('dragBtn').textContent = on ? 'Release' : 'Hold to drag';
   $('dragBtn').setAttribute('aria-pressed', String(on));
   $('dragBtn').className = 'btn ' + (on ? '' : 'outline');
@@ -157,7 +185,9 @@ function setDrag(on) {
 $('dragBtn').addEventListener('click', () => setDrag(!dragging));
 // The PC lets a held button go after a few quiet seconds (a phone asleep mid-drag), so say we are still here.
 setInterval(() => { if (dragging && !document.hidden) push({ keep: true }); }, 3000);
-document.addEventListener('visibilitychange', () => { if (document.hidden && dragging) setDrag(false); else if (!document.hidden) refresh(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && dragging) setDrag(false); else if (!document.hidden) { restart(); refresh(); } });
+window.addEventListener('online', () => { restart(); refresh(); });
+window.addEventListener('pageshow', (e) => { if (e.persisted) { restart(); refresh(); } });
 
 // ---------- the keyboard ----------
 const MODS = [['ctrl', 'Ctrl'], ['alt', 'Alt'], ['shift', 'Shift'], ['win', 'Win']];

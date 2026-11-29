@@ -388,6 +388,10 @@ if (process.env.TRAY_PID) {
   }, 5000).unref();
 }
 
-http.createServer((req, res) => {
+const server = http.createServer((req, res) => {
   handle(req, res).catch((e) => send(res, 500, { error: e.message }));
-}).listen(port, host, () => console.log(`DisplayDeck on http://${host}:${port}  (profiles: ${config.get().profilesDir})`));
+});
+// Keep idle connections longer than the default 5 seconds: a phone reusing one just as it closes loses that request.
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
+server.listen(port, host, () => console.log(`DisplayDeck on http://${host}:${port}  (profiles: ${config.get().profilesDir})`));
