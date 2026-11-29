@@ -206,6 +206,16 @@ namespace DisplayDeck.Ctl
             liveSet.Add(FakeLive(4500, 1, 1, true));
             Check(Extras.Match(liveSet, 9999, Extras.HwIdOf(liveSet[1])) == null, "two displays of the same model are never guessed between");
 
+            // remote mouse: only well-formed commands become input
+            List<MouseStep> mv = Mouse.Parse("m 12 -7");
+            Check(mv.Count == 1 && mv[0].Flags == Mouse.Move && mv[0].Dx == 12 && mv[0].Dy == -7, "a move command");
+            List<MouseStep> clk = Mouse.Parse("b right click");
+            Check(clk.Count == 2 && clk[0].Flags == Mouse.RightDown && clk[1].Flags == Mouse.RightUp, "a click is a press and a release");
+            List<MouseStep> sc = Mouse.Parse("w -120 0");
+            Check(sc.Count == 1 && sc[0].Flags == Mouse.Wheel && sc[0].Data == -120, "a scroll command");
+            Check(Mouse.Parse("m 999999 -999999")[0].Dx == 4000 && Mouse.Parse("w 99999 0")[0].Data == 1200, "large values are limited");
+            Check(Mouse.Parse("m 0 0").Count == 0 && Mouse.Parse("m 1").Count == 0 && Mouse.Parse("m a b").Count == 0 && Mouse.Parse("b side down").Count == 0 && Mouse.Parse("k 1 2").Count == 0 && Mouse.Parse(null).Count == 0, "anything else does nothing");
+
             Dictionary<string, object> r = new Dictionary<string, object>();
             r["passed"] = passed;
             r["failed"] = new List<object>(failed.ToArray());

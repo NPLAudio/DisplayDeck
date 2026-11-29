@@ -103,6 +103,10 @@ Good to know:
 - To turn phone access off, untick **Allow other devices (phone)**.
 - If you prefer text, **Copy phone link** puts the same link on the clipboard.
 
+### Use the phone as a mouse (optional)
+
+Turn on **Allow remote mouse** in the tray menu (or under Settings), then open your phone link and choose the **Mouse** tab. Drag to move, tap to click, use two fingers to right-click or scroll. Turn it off again when you are done.
+
 ## 5. Add it to your Stream Deck (optional)
 
 If you have Stream Deck 7.6 or newer installed, the tray menu shows **Install Stream Deck plugin...**.
@@ -212,6 +216,9 @@ Open a new command prompt after installing, or run it by its full path, `C:\Prog
 
 **HDR, scaling or wallpaper did not change.**
 The message after applying says which part and why: a display that is switched off, a display without HDR support, or a picture that was moved or deleted. Save the setting again from **Options** after changing it.
+
+**The page says to open DisplayDeck by IP address or computer name.**
+Use the phone link from the tray menu, `http://localhost:8765`, or `http://<your PC's name>:8765`. Other names are refused on purpose.
 
 **The tray icon is missing after install.**
 Start **DisplayDeck** from the Start menu. Only one copy runs at a time.

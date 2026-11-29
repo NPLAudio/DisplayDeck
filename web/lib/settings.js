@@ -29,6 +29,7 @@ function createConfig({ root, env, stateFile }) {
       namesFile: env.NAMES_FILE || path.join(profilesDir, 'names.json'),
       stateFile,
       ctl: env.DISPLAYDECK_CTL || path.join(root, 'bin', 'DisplayDeckCtl.exe'),
+      remoteMouse: s.remoteMouse === true,
     };
   }
 
@@ -36,7 +37,7 @@ function createConfig({ root, env, stateFile }) {
     const s = readSettings();
     const cfg = get();
     return {
-      settings: { profilesDir: str(s.profilesDir) },
+      settings: { profilesDir: str(s.profilesDir), remoteMouse: s.remoteMouse === true },
       effective: { profilesDir: cfg.profilesDir, profilesDirFound: isDir(cfg.profilesDir) },
       defaults: { profilesDir: defaultProfiles },
       lockedByEnvironment: { profilesDir: !!env.PROFILES_DIR },
@@ -55,6 +56,10 @@ function createConfig({ root, env, stateFile }) {
   function save(body) {
     const next = readSettings();
     if ('profilesDir' in body) next.profilesDir = checkProfilesDir(body.profilesDir);
+    if ('remoteMouse' in body) {
+      if (typeof body.remoteMouse !== 'boolean') throw new Error('remoteMouse must be true or false.');
+      next.remoteMouse = body.remoteMouse;
+    }
     fs.mkdirSync(path.dirname(settingsFile), { recursive: true });
     fs.writeFileSync(settingsFile, JSON.stringify(next, null, 2) + '\n');
   }

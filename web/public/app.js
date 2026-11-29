@@ -100,6 +100,8 @@ async function renderShell(active) {
   // The phone and settings pages only work from this PC, so only offer them there.
   try {
     const s = await api('/api/settings');
+    // The Mouse tab appears once the remote mouse has been turned on from the PC.
+    if ((s.settings && s.settings.remoteMouse) || active === 'mouse') nav.append(tab('/mouse', 'Mouse', 'mouse'));
     if (s.canEdit) { nav.append(tab('/phone', 'Phone', 'phone'), tab('/settings', 'Settings', 'settings')); }
     return s;
   } catch (_) { return null; }

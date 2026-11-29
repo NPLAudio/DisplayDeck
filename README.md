@@ -35,6 +35,8 @@ It is free and made in spare time. If it saves you a few clicks, a [coffee](http
 - **Shortcuts, programs and extras.** Give a profile its own keyboard shortcut, have it start programs or scripts when it
   is applied, and save HDR, Windows scaling and the wallpaper with it.
 - **Command line.** `DisplayDeckCli apply "Desk"` switches profiles from a shortcut, Task Scheduler or a game launcher.
+- **Remote mouse.** Optionally use your phone as the PC's mouse: a touchpad page with click, right-click, drag and
+  scroll. It is off until you turn it on at the PC.
 - **Undo.** Every layout change remembers the previous layout, so **Undo layout change** takes you back.
 - **Audio goes with the profile.** Give each profile a playback device and a spatial format (Off, Windows
   Sonic, Dolby Atmos, DTS, ...). Both switch together. The format list is read from the device itself, so
@@ -215,6 +217,17 @@ DisplayDeckCli undo
 
 `apply` ignores upper and lower case and starts DisplayDeck first if it is not running. It prints what went wrong, if anything, and sets the exit code: 0 worked, 1 failed, 2 unknown command or profile. The installer puts the tool on your PATH (open a new command prompt after installing); it also lives in `C:\Program Files\DisplayDeck\bin`. Point a desktop shortcut, a Task Scheduler task or a game launcher's "run before launch" at it.
 
+### 10. Use your phone as the mouse
+
+On the PC, turn on **Allow remote mouse** (tray menu, or Settings) and **Allow other devices (phone)**. Open your phone link; there is now a **Mouse** tab.
+
+- Drag on the touchpad to move the pointer. Tap to click.
+- Tap with two fingers to right-click, drag with two fingers to scroll.
+- **Hold to drag** presses and holds the left button until you press **Release**. If the phone sleeps or loses the network, the PC lets the button go by itself.
+- **Pointer speed** changes how far the pointer goes for the same swipe.
+
+Windows ignores a remote mouse on the lock screen, on permission prompts and over programs run as administrator. There is no remote keyboard. Turn it off when you are not using it.
+
 ## HomeKit (Homebridge)
 
 The [homebridge-displaydeck](https://github.com/NPLAudio/homebridge-displaydeck) plugin adds one HomeKit switch for every saved profile, so "Hey Siri, turn on Living Room" or a Home app automation can switch your screens and sound. The switches appear and disappear on their own as you add and delete profiles, and the active profile's switch reads on. It needs **Allow other devices (phone)** turned on, and the access key from the Phone page link. **Install and setup instructions: [NPLAudio/homebridge-displaydeck](https://github.com/NPLAudio/homebridge-displaydeck#install).**
@@ -259,6 +272,8 @@ Deck host and a stub DisplayDeck server, so nothing real is changed.
   rule only admits machines on your own subnet. Do not forward the port to the internet; for access away
   from home use a VPN such as Tailscale.
 - Changing settings, deleting profiles, choosing the programs a profile runs and opening file dialogs are only allowed from the PC itself.
+- The remote mouse is off by default and can only be turned on at the PC. While it is on, anyone with your phone link can click on this PC. The connection on your network is not encrypted, so use it only on a network you trust.
+- The server only answers to this PC's IP address, its computer name or `localhost`, so another website cannot reach it by pointing its own domain name at your PC.
 
 ## Settings and data
 

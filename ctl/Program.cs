@@ -7,6 +7,7 @@
 //   display remember <file.xml>             make this layout the one "undo" returns to
 //   extras capture <hdr,dpi,wallpaper>      read HDR, scaling and wallpaper from the displays that are on
 //   extras apply <extras.json>              put captured extras back
+//   mouse serve                             move and click from commands on standard input (see Mouse.cs)
 //   ddc list                                monitors that answer DDC/CI, with their current settings
 //   ddc caps <targetId>                     the capabilities string and what it lists
 //   ddc get <targetId> <code>               read one feature (code in hex, for example 0x60)
@@ -343,6 +344,12 @@ namespace DisplayDeck.Ctl
                 return Extras.Apply(extras);
             }
 
+            if (group == "mouse" && cmd == "serve")
+            {
+                Mouse.Serve(Console.In);
+                r["ok"] = true;
+                return r;
+            }
             if (group == "ddc") return DdcCommand(cmd, args);
 
             if (group == "audio" && cmd == "list")

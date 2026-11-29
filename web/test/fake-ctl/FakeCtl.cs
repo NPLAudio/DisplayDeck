@@ -87,6 +87,14 @@ public static class FakeCtl
             Console.Write("{\"ok\":true}");
             return 0;
         }
+        if (g == "mouse" && c == "serve")
+        {
+            string line;
+            while ((line = Console.ReadLine()) != null)
+                if (!string.IsNullOrEmpty(log)) File.AppendAllText(log, "mouse " + line + "\n");
+            if (!string.IsNullOrEmpty(log)) File.AppendAllText(log, "mouse-end\n");
+            return 0;
+        }
         if (g == "audio" && c == "list")
         {
             Console.Write("{\"devices\":[{\"id\":\"Studio\\\\Device\\\\Main Out\\\\Render\",\"name\":\"Main Out 1-2\",\"adapter\":\"Studio Interface\",\"isDefault\":true,\"spatialGuid\":\"\",\"formats\":[]}]}");

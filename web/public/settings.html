@@ -40,6 +40,20 @@
 
   <section class="card">
     <div class="card-header">
+      <h2 class="card-title">Remote mouse</h2>
+      <p class="card-description">Use a phone or another computer's browser as this PC's mouse.</p>
+    </div>
+    <div class="card-content">
+      <div class="check">
+        <input type="checkbox" id="mouseOn" disabled>
+        <label for="mouseOn"><strong>Allow remote mouse</strong><span class="muted small">Anyone with your phone link can then move the pointer and click on this PC. Leave it off when you are not using it.</span></label>
+      </div>
+      <p id="mouseMsg" class="status" role="status"></p>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
       <h2 class="card-title">Appearance</h2>
       <p class="card-description">Follows your system by default.</p>
     </div>
@@ -70,6 +84,8 @@ function describeSettings(s) {
   $('setProfilesInfo').textContent = (e.profilesDirFound ? 'Using ' : 'Not created yet: ') + e.profilesDir
     + (lock.profilesDir ? ' (set by the PROFILES_DIR environment variable)' : '');
   $('ver').textContent = s.version ? 'v' + s.version : '';
+  $('mouseOn').checked = !!s.settings.remoteMouse;
+  $('mouseOn').disabled = !s.canEdit;
   const ro = !s.canEdit;
   ['setProfiles', 'browseProfiles', 'setSave', 'setReset'].forEach((id) => { $(id).disabled = ro || (lock.profilesDir && id !== 'browseProfiles' ? true : false); });
   if (ro) setMsg('Settings can only be changed from the PC running DisplayDeck.');
@@ -94,6 +110,15 @@ $('browseProfiles').addEventListener('click', async () => {
     if (path) await save({ profilesDir: path }); else setMsg('');
   } catch (e) { setMsg(e.message, 'err'); }
   $('browseProfiles').disabled = false;
+});
+
+$('mouseOn').addEventListener('change', async () => {
+  const want = $('mouseOn').checked;
+  try {
+    describeSettings(await postJson('/api/settings', { remoteMouse: want }));
+    $('mouseMsg').className = 'status ok';
+    $('mouseMsg').textContent = want ? 'On. Devices that open your phone link now have a Mouse tab.' : 'Off.';
+  } catch (e) { $('mouseOn').checked = !want; $('mouseMsg').className = 'status err'; $('mouseMsg').textContent = e.message; }
 });
 
 $('themeSel').value = prefs.get('theme', 'system');

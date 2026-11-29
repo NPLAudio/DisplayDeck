@@ -102,6 +102,7 @@ format, a single UAC prompt appears for that step.
 | `DELETE /api/profiles/<name>` | delete a profile and its audio file (this PC only) |
 | `POST /api/undo-layout` | go back to the layout before the last apply |
 | `POST /api/options/<name>` | a profile's shortcut, programs and saved extras (this PC only); see below |
+| `POST /api/mouse` `{events}` | remote mouse (only when turned on from the PC); see below |
 | `GET /api/hotkeys` | the profile shortcuts, for the tray to register |
 | `POST /api/hotkeys/report` | the tray reports shortcuts Windows refused (this PC only) |
 | `GET /api/audio-devices` | active playback devices, the default, and each device's spatial formats |
@@ -134,6 +135,12 @@ Every state-changing request refuses cross-origin calls, and `apply` only accept
 `POST /api/options/<name>` takes any of `{ hotkey, run, extras }` and leaves what is left out unchanged. `hotkey: ""` removes the shortcut, `run` replaces the list, and `extras` maps `hdr`, `dpi` or `wallpaper` to `"capture"` (read it from the screens now) or `"remove"`. If a requested extra cannot be read, nothing is saved and the answer says why. Only this PC may call it, because a program path ends up being executed. `apply` reports problems in `warnings` and `runErrors`.
 
 `DisplayDeckCli.exe` (in `bin`) is a console tool over the same API: `apply <profile>`, `list`, `current`, `undo`, `open`.
+
+## Remote mouse
+
+Off unless `remoteMouse` is true in the settings, which only this PC can change. `POST /api/mouse` needs a JSON content type, the same origin and a signed-in device. `events` is a list of up to 200 of `{ "move": [dx, dy] }`, `{ "scroll": [vertical, horizontal] }` (120 is one notch), `{ "button": "left" | "right" | "middle", "action": "down" | "up" | "click" }` and `{ "keep": true }`. They go, in order, to one long-running `DisplayDeckCtl mouse serve` process, which stops after a minute without input. A button still held after 8 quiet seconds is released.
+
+Every request must name the server by an IP address, `localhost`, this computer's name (also `.local`, `.lan`, `.home`) or its Tailscale name; anything else is refused (this blocks DNS rebinding).
 
 ## Behavior
 

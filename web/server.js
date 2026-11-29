@@ -5,6 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const { buildProfiles, scanFiles, writeLastApplied, currentStatus, layoutMatchesLive } = require('./lib/profiles');
 const lock = require('./lib/lock');
+const mouse = require('./lib/mouse');
+const { allowedHost } = require('./lib/hosts');
 const editor = require('./lib/editor');
 const options = require('./lib/options');
 const monitors = require('./lib/monitors');
@@ -47,6 +49,7 @@ const STATIC = {
   '/settings': ['settings.html', 'text/html'],
   '/editor': ['editor.html', 'text/html'],
   '/monitors': ['monitors.html', 'text/html'],
+  '/mouse': ['mouse.html', 'text/html'],
   '/app.css': ['app.css', 'text/css'],
   '/app.js': ['app.js', 'text/javascript'],
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
@@ -85,6 +88,10 @@ const keyMatches = (given) => {
 const cookieKey = (req) => /(?:^|;\s*)dd_key=([0-9a-f]+)/.exec(req.headers.cookie || '');
 
 async function handle(req, res) {
+  // Before anything else: refuse names that are not this PC's, so another site cannot pose as a local caller.
+  if (!allowedHost(req.headers.host)) {
+    return send(res, 403, { error: 'Open DisplayDeck by this PC\'s IP address, its computer name or localhost.' });
+  }
   const url = new URL(req.url, 'http://x');
   const local = isLocal(req);
   if (!local) {
@@ -153,6 +160,7 @@ async function handle(req, res) {
       } catch (e) {
         return send(res, 400, { error: e.message });
       }
+      if (!config.get().remoteMouse) mouse.stop();
       return send(res, 200, { ...config.describe(), canEdit: true, version });
     }
   }
@@ -239,6 +247,18 @@ async function handle(req, res) {
     }
     return send(res, 200, result);
     });
+  }
+
+  // The remote mouse. Any signed-in device may use it, but only after it was turned on from this PC.
+  if (req.method === 'POST' && url.pathname === '/api/mouse') {
+    if (!sameOrigin(req)) return send(res, 403, { error: 'Cross-origin request refused' });
+    // A JSON content type cannot be sent by another site's plain form.
+    if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'Send JSON.' });
+    if (!cfg.remoteMouse) return send(res, 403, { error: 'Remote mouse is off. Turn it on in DisplayDeck on the PC (Settings, or the tray menu).' });
+    try {
+      const body = await readBody(req);
+      return send(res, 200, { ok: true, sent: mouse.send(cfg, body.events) });
+    } catch (e) { return send(res, e.status || 400, { error: e.message }); }
   }
 
   // Keyboard shortcuts for profiles. The tray reads the list to register them and says which ones Windows refused.
