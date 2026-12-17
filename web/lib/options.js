@@ -2,6 +2,7 @@
 // Per-profile options kept next to the layout, in <name>.options.json:
 //   hotkey   a global shortcut that applies the profile (registered by the tray)
 //   run      programs started after the profile is applied
+//   monitors DDC/CI settings (input, brightness, ...) sent to chosen monitors when the profile is applied
 //   extras   HDR, scaling and wallpaper captured from the screens (read and written by the helper)
 // Only this PC may change them: a program path ends up being executed.
 
@@ -13,6 +14,34 @@ const SECTIONS = ['hdr', 'dpi', 'wallpaper'];
 const MAX_RUN = 5;
 const PROGRAM_TYPES = /\.(exe|com|lnk|bat|cmd|ps1|vbs|js|py|ahk)$/i;
 const SHELL_SPECIAL = /[&|<>^%]/;
+
+const MAX_MONITORS = 8;
+const POWER_STATES = ['on', 'standby'];
+
+// One monitor's saved settings: which monitor (by its stable hardware id, since the target id changes with the
+// layout) and only the controls the user ticked. Returns null when nothing usable is left.
+function cleanMonitor(m) {
+  if (!m || typeof m !== 'object' || typeof m.hwId !== 'string' || !m.hwId) return null;
+  const out = { hwId: m.hwId, name: typeof m.name === 'string' ? m.name.slice(0, 80) : '' };
+  const num = (v, max) => (Number.isInteger(v) && v >= 0 && v <= max ? v : undefined);
+  for (const [k, max] of [['input', 255], ['brightness', 65535], ['contrast', 65535], ['volume', 65535]]) {
+    const v = num(m[k], max);
+    if (v !== undefined) out[k] = v;
+  }
+  if (typeof m.mute === 'boolean') out.mute = m.mute;
+  if (POWER_STATES.includes(m.power)) out.power = m.power;
+  return Object.keys(out).length > 2 ? out : null;
+}
+
+function validateMonitors(list) {
+  if (!Array.isArray(list)) throw fail('The monitor settings must be a list.');
+  if (list.length > MAX_MONITORS) throw fail(`At most ${MAX_MONITORS} monitors can be set.`);
+  return list.map((m) => {
+    const c = cleanMonitor(m);
+    if (!c) throw fail('Each monitor needs an id and at least one setting.');
+    return c;
+  });
+}
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 
@@ -53,7 +82,7 @@ function parseHotkey(text) {
 const fileFor = (cfg, name) => path.join(cfg.profilesDir, `${name}.options.json`);
 
 function emptyOptions() {
-  return { hotkey: '', run: [], extras: {}, extrasAt: null };
+  return { hotkey: '', run: [], monitors: [], extras: {}, extrasAt: null };
 }
 
 function read(cfg, name) {
@@ -68,6 +97,7 @@ function read(cfg, name) {
       .map((r) => ({ path: r.path, args: typeof r.args === 'string' ? r.args : '' }))
       .slice(0, MAX_RUN);
   }
+  if (Array.isArray(j.monitors)) out.monitors = j.monitors.map(cleanMonitor).filter(Boolean).slice(0, MAX_MONITORS);
   if (j.extras && typeof j.extras === 'object') {
     for (const s of SECTIONS) if (j.extras[s]) out.extras[s] = j.extras[s];
   }
@@ -76,14 +106,14 @@ function read(cfg, name) {
 }
 
 function isEmpty(o) {
-  return !o.hotkey && !o.run.length && !Object.keys(o.extras).length;
+  return !o.hotkey && !o.run.length && !o.monitors.length && !Object.keys(o.extras).length;
 }
 
 function write(cfg, name, opts) {
   const file = fileFor(cfg, name);
   if (isEmpty(opts)) { fs.rmSync(file, { force: true }); return; }
   fs.mkdirSync(cfg.profilesDir, { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ hotkey: opts.hotkey, run: opts.run, extras: opts.extras, extrasAt: opts.extrasAt }, null, 2) + '\n');
+  fs.writeFileSync(file, JSON.stringify({ hotkey: opts.hotkey, run: opts.run, monitors: opts.monitors, extras: opts.extras, extrasAt: opts.extrasAt }, null, 2) + '\n');
 }
 
 function remove(cfg, name) {
@@ -104,6 +134,7 @@ function summary(o) {
   return {
     hotkey: o.hotkey,
     run: o.run,
+    monitors: o.monitors,
     extras: {
       hdr: x.hdr ? x.hdr.length : 0,
       dpi: x.dpi ? x.dpi.length : 0,
@@ -155,6 +186,7 @@ async function update(cfg, name, body, system, otherNames) {
     o.hotkey = hk;
   }
   if ('run' in body) o.run = validateRun(body.run);
+  if ('monitors' in body) o.monitors = validateMonitors(body.monitors);
 
   const notes = [];
   if (body.extras && typeof body.extras === 'object') {
@@ -239,5 +271,5 @@ const hotkeyProblem = (name) => hotkeyProblems[name] || null;
 
 module.exports = {
   SECTIONS, parseHotkey, read, write, remove, copy, summary, allHotkeys, update, validateRun,
-  splitArgs, launchSpec, runPrograms, reportHotkeys, hotkeyProblem, isEmpty,
+  validateMonitors, splitArgs, launchSpec, runPrograms, reportHotkeys, hotkeyProblem, isEmpty,
 };

@@ -309,3 +309,11 @@ test('applying a profile waits for its audio device and reports one that never s
     assert.match(r.json.audioError, /No active playback device/);
   });
 });
+
+test('monitor settings are validated and kept per profile', () => {
+  const o = require('../lib/options');
+  const list = o.validateMonitors([{ hwId: 'MSI4301', name: 'MPG', input: 15, brightness: 40, mute: true, power: 'on', junk: 1 }]);
+  assert.deepEqual(list, [{ hwId: 'MSI4301', name: 'MPG', input: 15, brightness: 40, mute: true, power: 'on' }]);
+  assert.throws(() => o.validateMonitors([{ hwId: 'X' }]), /at least one setting/);
+  assert.throws(() => o.validateMonitors([{ hwId: 'X', input: 999 }]), /at least one setting/);
+});

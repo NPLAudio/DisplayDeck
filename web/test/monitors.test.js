@@ -193,3 +193,14 @@ test('the Monitors page and its API work, and refuse cross-origin writes', { ski
     child.kill();
   }
 });
+
+test('a profile sends its saved monitor settings, power last, and reports monitors it cannot find', { skip }, async () => {
+  resetLog();
+  const warnings = await monitors.applySaved(cfg, [
+    { hwId: 'MSI3FA8', name: 'MPG', power: 'standby', input: 17, brightness: 30, mute: true },
+    { hwId: 'GONE000', name: 'Old one', input: 15 },
+  ], { retryMs: 1 });
+  assert.deepEqual(calls().filter((l) => l.startsWith('ddc|set|')), ['ddc|set|4353|0x60|17', 'ddc|set|4353|0x10|30', 'ddc|set|4353|0x8d|1', 'ddc|set|4353|0xd6|4']);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /Old one was not found/);
+});

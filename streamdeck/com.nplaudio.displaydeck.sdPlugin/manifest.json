@@ -1,7 +1,7 @@
 {
 	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
 	"Name": "DisplayDeck",
-	"Version": "2.8.1.0",
+	"Version": "2.9.0.0",
 	"Author": "NPL Audio",
 	"Actions": [
 		{
@@ -68,6 +68,47 @@
 			"Controllers": [
 				"Keypad"
 			],
+			"States": [
+				{
+					"Image": "imgs/actions/audio/key",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Monitor control",
+			"UUID": "com.nplaudio.displaydeck.monitor",
+			"Icon": "imgs/actions/audio/icon",
+			"Tooltip": "Controls one monitor over DDC/CI: switch input, brightness up or down, mute, wake or standby.",
+			"PropertyInspectorPath": "ui/monitor.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"States": [
+				{
+					"Image": "imgs/actions/audio/key",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Monitor dial",
+			"UUID": "com.nplaudio.displaydeck.monitor-dial",
+			"Icon": "imgs/actions/audio/icon",
+			"Tooltip": "Turn to change a monitor's brightness, contrast or volume. (Stream Deck +)",
+			"PropertyInspectorPath": "ui/monitor-dial.html",
+			"Controllers": [
+				"Encoder"
+			],
+			"Encoder": {
+				"layout": "layouts/dial.json",
+				"Icon": "imgs/actions/audio/encoder-icon",
+				"TriggerDescription": {
+					"Rotate": "Change the level",
+					"Push": "Mute (volume) or refresh",
+					"Touch": "Mute (volume) or refresh"
+				}
+			},
 			"States": [
 				{
 					"Image": "imgs/actions/audio/key",

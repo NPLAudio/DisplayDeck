@@ -22,6 +22,9 @@ const ICONS = {
 	speaker:
 		'<path d="M10 38h18l22-20v64L28 62H10z" fill="currentColor"/>' +
 		'<path d="M64 36a20 20 0 0 1 0 28M76 22a38 38 0 0 1 0 56" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"/>',
+	monitor:
+		'<rect x="8" y="14" width="84" height="54" rx="6" fill="none" stroke="currentColor" stroke-width="7"/>' +
+		'<path d="M36 86h28M50 68v18" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"/>',
 } as const;
 
 /** A small pictogram on a transparent background, for dial and info bar layouts. */

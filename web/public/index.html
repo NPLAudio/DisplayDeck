@@ -98,6 +98,12 @@
     </div>
 
     <div class="opt-section">
+      <h3>Monitor controls</h3>
+      <p class="muted small" style="margin-top:0">Tick what this profile should set on each monitor when it is applied, such as its input or brightness. Unticked settings are left alone.</p>
+      <div id="optMonitors" class="stack"><span class="muted small">Asking the monitors…</span></div>
+    </div>
+
+    <div class="opt-section">
       <h3>Also save with this profile</h3>
       <p class="muted small" style="margin-top:0">Set your screens up the way you want first. These save how they are right now.</p>
       <div id="optExtras" class="stack"></div>
@@ -170,6 +176,7 @@ function optionsLine(p) {
   const parts = [];
   if (o.hotkey) parts.push(o.hotkey);
   if (o.run.length) parts.push(o.run.length === 1 ? 'Runs 1 program' : `Runs ${o.run.length} programs`);
+  if (o.monitors && o.monitors.length) parts.push(o.monitors.length === 1 ? 'Sets 1 monitor' : `Sets ${o.monitors.length} monitors`);
   const saved = [o.extras.hdr ? 'HDR' : null, o.extras.dpi ? 'scaling' : null, o.extras.wallpaper ? 'wallpaper' : null].filter(Boolean);
   if (saved.length) parts.push('Saves ' + saved.join(', '));
   return parts.join(' · ');
@@ -209,7 +216,7 @@ function profileCard(p) {
     el('button', { class: 'btn outline sm', type: 'button', onclick: () => openAudio(p) }, 'Edit audio')));
   const extrasLine = optionsLine(p);
   body.append(el('div', { class: 'row between' },
-    el('span', { class: 'row muted grow', style: 'min-width:0' }, icon('sliders'), el('span', {}, extrasLine || 'No shortcut, programs or extras')),
+    el('span', { class: 'row muted grow', style: 'min-width:0' }, icon('sliders'), el('span', {}, extrasLine || 'No shortcut, programs, monitor settings or extras')),
     state.canEdit ? el('button', { class: 'btn outline sm', type: 'button', onclick: () => openOptions(p) }, 'Options') : null));
   if (p.options && p.options.hotkeyError) {
     body.append(el('div', { class: 'alert warn' }, icon('alert'), `The shortcut ${p.options.hotkey} is not active: ${p.options.hotkeyError}`));
@@ -368,6 +375,79 @@ const EXTRAS = [
   ['dpi', 'Scaling', 'The Windows scaling percentage of each display'],
   ['wallpaper', 'Wallpaper', 'Picture, color or slideshow (Windows Spotlight cannot be saved)'],
 ];
+const MON_INPUTS = [[0x0f, 'DisplayPort 1'], [0x10, 'DisplayPort 2'], [0x11, 'HDMI 1'], [0x12, 'HDMI 2'], [0x1b, 'USB-C']];
+const MON_LEVELS = [['brightness', 'Brightness'], ['contrast', 'Contrast'], ['volume', 'Speaker volume']];
+
+// One monitor's block in the options dialog. m = { hwId, name, live (what it reports now, or null), set: { key: { on, value } } }
+function monitorBlock(m) {
+  const row = (key, label, control) => {
+    const x = m.set[key];
+    const box = el('input', { type: 'checkbox', id: `mon-${m.hwId}-${key}`, checked: x.on, onchange: (e) => { x.on = e.target.checked; control.disabled = !x.on; } });
+    control.disabled = !x.on;
+    return el('div', { class: 'check' }, box, el('label', { for: box.id }, el('strong', {}, label)), control);
+  };
+  const rows = [];
+  const inputOptions = [...MON_INPUTS];
+  if (m.set.input.value !== undefined && !inputOptions.some(([v]) => v === m.set.input.value)) inputOptions.push([m.set.input.value, `Input 0x${m.set.input.value.toString(16)}`]);
+  rows.push(row('input', 'Input', el('select', { class: 'input', 'aria-label': `Input for ${m.name}`, onchange: (e) => { m.set.input.value = Number(e.target.value); } },
+    inputOptions.map(([v, l]) => el('option', { value: String(v), selected: v === m.set.input.value }, l)))));
+  for (const [key, label] of MON_LEVELS) {
+    rows.push(row(key, label, el('input', { class: 'input', type: 'number', min: '0', max: String((m.live && m.live.controls[key] && m.live.controls[key].max) || 100), value: String(m.set[key].value ?? ''), 'aria-label': `${label} for ${m.name}`,
+      oninput: (e) => { m.set[key].value = e.target.value === '' ? undefined : Number(e.target.value); } })));
+  }
+  rows.push(row('mute', 'Mute', el('select', { class: 'input', 'aria-label': `Mute for ${m.name}`, onchange: (e) => { m.set.mute.value = e.target.value === 'mute'; } },
+    el('option', { value: 'mute', selected: m.set.mute.value === true }, 'Muted'), el('option', { value: 'unmute', selected: m.set.mute.value !== true }, 'Not muted'))));
+  rows.push(row('power', 'Power', el('select', { class: 'input', 'aria-label': `Power for ${m.name}`, onchange: (e) => { m.set.power.value = e.target.value; } },
+    el('option', { value: 'on', selected: m.set.power.value !== 'standby' }, 'On'), el('option', { value: 'standby', selected: m.set.power.value === 'standby' }, 'Standby'))));
+  return el('div', { class: 'field' }, el('strong', {}, m.name), !m.live ? el('span', { class: 'muted small' }, ' · not connected or off right now; kept as saved') : null, ...rows);
+}
+
+// Merges what the profile saved with what the monitors report now (readings prefill the values, nothing is ticked for you).
+function buildMonitors(saved, live) {
+  const out = [];
+  const blank = (l) => ({
+    input: { on: false, value: l && l.controls.input ? l.controls.input.current : 0x0f },
+    brightness: { on: false, value: l && l.controls.brightness ? l.controls.brightness.current : undefined },
+    contrast: { on: false, value: l && l.controls.contrast ? l.controls.contrast.current : undefined },
+    volume: { on: false, value: l && l.controls.volume ? l.controls.volume.current : undefined },
+    mute: { on: false, value: l && l.controls.mute ? l.controls.mute.current === 1 : false },
+    power: { on: false, value: 'on' },
+  });
+  const seen = new Set();
+  for (const mon of live.filter((m) => m.ddc && m.hwId)) {
+    const m = { hwId: mon.hwId, name: mon.name, live: mon, set: blank(mon) };
+    seen.add(mon.hwId);
+    const s = saved.find((x) => x.hwId === mon.hwId);
+    if (s) for (const k of Object.keys(m.set)) if (s[k] !== undefined) m.set[k] = { on: true, value: s[k] };
+    out.push(m);
+  }
+  for (const s of saved.filter((x) => !seen.has(x.hwId))) {
+    const m = { hwId: s.hwId, name: s.name || s.hwId, live: null, set: blank(null) };
+    for (const k of Object.keys(m.set)) if (s[k] !== undefined) m.set[k] = { on: true, value: s[k] };
+    out.push(m);
+  }
+  return out;
+}
+
+function monitorsPayload() {
+  return (opt.monitors || []).map((m) => {
+    const o = { hwId: m.hwId, name: m.name };
+    for (const [k, x] of Object.entries(m.set)) if (x.on && x.value !== undefined) o[k] = x.value;
+    return o;
+  }).filter((o) => Object.keys(o).length > 2);
+}
+
+async function loadOptMonitors(profile, saved) {
+  const box = $('optMonitors');
+  let live = [];
+  let note = '';
+  try { live = (await api('/api/monitors')).monitors; } catch (e) { note = `Could not read the monitors (${e.message}).`; }
+  if (!opt || opt.profile !== profile) return; // the dialog moved on
+  opt.monitors = buildMonitors(saved, live);
+  opt.monitorsLoaded = !note || saved.length > 0;
+  box.replaceChildren(...(opt.monitors.length ? opt.monitors.map(monitorBlock) : [el('span', { class: 'muted small' }, note || 'No monitors that accept DDC/CI commands were found.')]));
+}
+
 let opt = null; // { profile, hotkey, run: [{path, args}], extras: { key: { on, stored, update } } }
 
 function keyName(e) {
@@ -419,11 +499,13 @@ function renderExtras() {
 }
 
 function openOptions(p) {
-  const o = p.options || { hotkey: '', run: [], extras: {} };
+  const o = p.options || { hotkey: '', run: [], monitors: [], extras: {} };
   opt = {
     profile: p.name,
     hotkey: o.hotkey || '',
     run: o.run.map((r) => ({ path: r.path, args: r.args })),
+    monitors: [],
+    monitorsLoaded: false,
     extras: {
       hdr: { stored: o.extras.hdr > 0, on: o.extras.hdr > 0, update: false },
       dpi: { stored: o.extras.dpi > 0, on: o.extras.dpi > 0, update: false },
@@ -435,6 +517,8 @@ function openOptions(p) {
   $('optHotkey').value = opt.hotkey;
   $('optCmd').textContent = `DisplayDeckCli apply "${p.name}"`;
   renderRun(); renderExtras();
+  $('optMonitors').replaceChildren(el('span', { class: 'muted small' }, 'Asking the monitors…'));
+  void loadOptMonitors(p.name, o.monitors || []);
   $('optDlg').showModal();
 }
 $('optCancel').addEventListener('click', () => $('optDlg').close());
@@ -449,7 +533,7 @@ $('optForm').addEventListener('submit', async (ev) => {
   $('optMsg').textContent = '';
   $('optSave').disabled = true;
   try {
-    const r = await postJson('/api/options/' + encodeURIComponent(opt.profile), { hotkey: opt.hotkey, run: opt.run.filter((r) => r.path.trim()), extras });
+    const r = await postJson('/api/options/' + encodeURIComponent(opt.profile), { hotkey: opt.hotkey, run: opt.run.filter((r) => r.path.trim()), ...(opt.monitorsLoaded ? { monitors: monitorsPayload() } : {}), extras });
     $('optDlg').close();
     await loadProfiles();
     setStatus(`Saved options for ${opt.profile}.` + (r.notes && r.notes.length ? ' ' + r.notes.join(' ') : ''), 'ok');

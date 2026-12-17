@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>Monitor dial</title>
+		<script src="sdpi-components.js"></script>
+	</head>
+	<body>
+		<sdpi-item label="Monitor">
+			<sdpi-select setting="monitor" datasource="getMonitors" loading="Asking the monitors..." placeholder="Choose a monitor" hot-reload></sdpi-select>
+		</sdpi-item>
+		<sdpi-item label="Name">
+			<sdpi-textfield setting="label" placeholder="Shown on the dial" maxlength="20"></sdpi-textfield>
+		</sdpi-item>
+		<sdpi-item label="Turn to change">
+			<sdpi-select setting="control" default="brightness">
+				<option value="brightness">Brightness</option>
+				<option value="contrast">Contrast</option>
+				<option value="volume">Volume (press to mute)</option>
+			</sdpi-select>
+		</sdpi-item>
+	</body>
+</html>

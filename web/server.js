@@ -241,6 +241,11 @@ async function handle(req, res) {
     } catch (e) {
       if (e.code !== 'ENOENT') { result.audio = 'failed'; result.audioError = e.message; }
     }
+    if (opts.monitors.length) {
+      // Monitor input, brightness and so on. A problem here is reported but does not undo the layout.
+      try { result.warnings.push(...await monitors.applySaved(cfg, opts.monitors)); }
+      catch (e) { result.warnings.push(`Monitor controls: ${e.message}`); }
+    }
     writeLastApplied(cfg, name);
     if (opts.run.length) {
       result.ran = opts.run.length;

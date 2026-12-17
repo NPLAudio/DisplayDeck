@@ -132,3 +132,12 @@ test("every key pictogram renders, and the layout pictogram carries the green ac
 	assert.equal((layout.match(/<rect x="/g) ?? []).length, 2, "two screens (the key background has no x attribute)");
 	assert.ok(layout.includes("#22c55e"), "the front screen is the green active accent");
 });
+
+import { monitorCommand, stepLevel } from "../src/lib/logic.ts";
+test("monitor commands", () => {
+	assert.deepEqual(monitorCommand("input", 17, {}), { code: 0x60, value: 17 });
+	assert.deepEqual(monitorCommand("brightness-up", undefined, { brightness: { current: 95, max: 100 } }), { code: 0x10, value: 100 });
+	assert.deepEqual(monitorCommand("mute", undefined, { mute: { current: 1, max: 2 } }), { code: 0x8d, value: 2 });
+	assert.equal(monitorCommand("brightness-up", undefined, {}), null);
+	assert.equal(stepLevel(10, 100, -9), 0);
+});

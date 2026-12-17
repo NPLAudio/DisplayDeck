@@ -105,4 +105,32 @@ async function get(cfg, id, code) {
   return { code: c, current: r.current, max: r.max };
 }
 
-module.exports = { list, capabilities, set, get, CODES, parseCode };
+// Sends a profile's saved monitor settings. Monitors are matched by hardware id; one that is not connected, not
+// on, or that refuses a command is reported as a warning and never stops the rest. Right after a layout change a
+// monitor can take a moment to answer DDC/CI, so a monitor that is missing is looked for once more after a pause.
+const SETTING_CODES = [['input', CODES.input], ['brightness', CODES.brightness], ['contrast', CODES.contrast], ['volume', CODES.volume]];
+async function applySaved(cfg, saved, { retryMs = 2500 } = {}) {
+  const warnings = [];
+  let live = (await list(cfg)).monitors;
+  if (saved.some((s) => !live.find((m) => m.hwId === s.hwId)) && retryMs > 0) {
+    await new Promise((r) => setTimeout(r, retryMs));
+    live = (await list(cfg)).monitors;
+  }
+  for (const s of saved) {
+    const label = s.name || s.hwId;
+    const m = live.find((x) => x.hwId === s.hwId);
+    if (!m) { warnings.push(`Monitor ${label} was not found, so its settings were skipped.`); continue; }
+    if (!m.ddc) { warnings.push(`Monitor ${label} does not accept DDC/CI commands.`); continue; }
+    const jobs = SETTING_CODES.filter(([k]) => s[k] !== undefined).map(([k, c]) => [k, c, s[k]]);
+    if (s.mute !== undefined) jobs.push(['mute', CODES.mute, s.mute ? 1 : 2]);
+    if (s.power) jobs.push(['power', CODES.power, s.power === 'on' ? 1 : 4]);
+    // Power last, so a monitor sent to standby is not asked to change anything afterwards.
+    jobs.sort((a, b) => (a[0] === 'power') - (b[0] === 'power'));
+    for (const [k, code, value] of jobs) {
+      try { await set(cfg, m.id, code, value); } catch (e) { warnings.push(`${label}: could not set ${k} (${e.message})`); }
+    }
+  }
+  return warnings;
+}
+
+module.exports = { applySaved, list, capabilities, set, get, CODES, parseCode };

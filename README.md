@@ -196,13 +196,14 @@ Expand a profile's card and press **Options** (on this PC). Everything here is a
 
 1. **Keyboard shortcut.** Click the box and press the keys, for example Ctrl+Alt+1. The shortcut works anywhere in Windows while DisplayDeck is running. It needs Ctrl, Alt or Win, and a shortcut belongs to one profile. If another program already uses it, the card says so.
 2. **Run after applying.** Add programs or scripts (.exe, .lnk, .bat, .cmd, .ps1, .vbs, .js, .py or .ahk), with optional arguments. They start once the layout, extras and audio are in place, and DisplayDeck does not wait for them. Up to five.
-3. **Also save with this profile.** Set your screens up the way you want, tick what to keep, and press **Save**:
+3. **Monitor controls.** Tick what the profile should set on each monitor (input, brightness, contrast, speaker volume, mute, power) and it is sent over DDC/CI right after the layout and audio are applied. Unticked settings are left alone. Monitors are matched by their hardware ID, so a monitor that is off or unplugged is skipped with a warning. Switching a monitor to an input this PC is not on makes it unreachable from here, so use that with care.
+4. **Also save with this profile.** Set your screens up the way you want, tick what to keep, and press **Save**:
    - **HDR**: on or off for each display that supports it.
    - **Scaling**: the Windows scaling percentage of each display.
    - **Wallpaper**: a picture for each display, a solid color or a slideshow, with how it fits. Windows Spotlight cannot be saved.
    Use **Save again from now** to refresh something that is already saved.
 
-Anything that cannot be applied, for example a display that is not connected, is reported after the profile is applied and does not undo the layout. Duplicating a profile in the layout editor keeps its programs and extras, but not its shortcut.
+Anything that cannot be applied, for example a display that is not connected, is reported after the profile is applied and does not undo the layout. Duplicating a profile in the layout editor keeps its programs, monitor settings and extras, but not its shortcut.
 
 Running programs only ever comes from this PC: only a person at this PC can add or change them, but a profile applied from your phone, a Stream Deck or HomeKit starts the programs you chose.
 

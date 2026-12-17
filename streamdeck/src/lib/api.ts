@@ -17,6 +17,16 @@ export type AudioDevice = {
 	formats: AudioFormat[];
 };
 
+export type MonitorControl = { current: number; max: number };
+
+export type Monitor = {
+	/** The display's target id; used in the URL of every monitor command. */
+	id: number;
+	name: string;
+	ddc: boolean;
+	controls: Partial<Record<"brightness" | "contrast" | "volume" | "mute" | "input" | "power" | "preset", MonitorControl>>;
+};
+
 export class DisplayDeckError extends Error {
 	/** True when the server could not be reached at all (DisplayDeck is not running). */
 	readonly offline: boolean;
@@ -91,5 +101,16 @@ export class DisplayDeckApi {
 
 	applyAudio(device: string, spatial?: string): Promise<{ ok: boolean }> {
 		return this.request("/api/audio/apply", "POST", spatial === undefined ? { device } : { device, spatial }, 120000);
+	}
+
+	/** The monitors that are on, with what each reports right now (DDC/CI, so it can be slow). */
+	async monitors(): Promise<Monitor[]> {
+		const { monitors } = await this.request<{ monitors: Monitor[] }>("/api/monitors", "GET", undefined, 30000);
+		return monitors;
+	}
+
+	/** Sends one DDC/CI feature value to a monitor, e.g. code 0x10 (brightness) or 0x60 (input). */
+	setMonitor(id: number, code: number, value: number): Promise<{ ok: boolean }> {
+		return this.request(`/api/monitors/${id}/set`, "POST", { code, value }, 30000);
 	}
 }
