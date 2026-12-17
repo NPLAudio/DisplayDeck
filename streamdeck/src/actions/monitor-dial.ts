@@ -1,9 +1,10 @@
-import streamDeck, { action, DialAction, DialDownEvent, DialRotateEvent, DidReceiveSettingsEvent, SendToPluginEvent, SingletonAction, TouchTapEvent, WillAppearEvent, WillDisappearEvent } from "@elgato/streamdeck";
+import { action, DialAction, DialDownEvent, DialRotateEvent, DidReceiveSettingsEvent, SendToPluginEvent, SingletonAction, TouchTapEvent, WillAppearEvent, WillDisappearEvent } from "@elgato/streamdeck";
 import type { JsonObject, JsonValue } from "@elgato/utils";
 
 import { dialFeedback } from "../lib/feedback";
 import { stepLevel, VCP } from "../lib/logic";
 import { iconImage } from "../lib/render";
+import { answerMonitorDatasource } from "./monitor-items";
 import { api, log } from "../runtime";
 
 type Control = "brightness" | "contrast" | "volume";
@@ -38,16 +39,9 @@ export class MonitorDial extends SingletonAction<Settings> {
 		await this.load(ev.action, ev.payload.settings);
 	}
 
-	/** Feeds the monitor dropdown in the property inspector. */
+	/** Feeds the dropdowns in the property inspector. */
 	override async onSendToPlugin(ev: SendToPluginEvent<JsonValue, Settings>): Promise<void> {
-		const event = (ev.payload as JsonObject)?.event;
-		if (event !== "getMonitors") return;
-		try {
-			const monitors = await api.monitors();
-			await streamDeck.ui.sendToPropertyInspector({ event, items: monitors.map((m) => ({ label: m.name, value: String(m.id) })) });
-		} catch {
-			await streamDeck.ui.sendToPropertyInspector({ event, items: [{ label: "DisplayDeck is not running", value: "", disabled: true }] });
-		}
+		await answerMonitorDatasource((ev.payload as JsonObject)?.event);
 	}
 
 	override async onDialRotate(ev: DialRotateEvent<Settings>): Promise<void> {

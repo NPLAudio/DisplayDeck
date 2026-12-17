@@ -1,8 +1,9 @@
-import streamDeck, { action, DidReceiveSettingsEvent, KeyDownEvent, SendToPluginEvent, SingletonAction, WillAppearEvent } from "@elgato/streamdeck";
+import { action, DidReceiveSettingsEvent, KeyDownEvent, SendToPluginEvent, SingletonAction, WillAppearEvent } from "@elgato/streamdeck";
 import type { JsonObject, JsonValue } from "@elgato/utils";
 
 import { monitorCommand, type MonitorKeyAction } from "../lib/logic";
 import { keyImage } from "../lib/render";
+import { answerMonitorDatasource } from "./monitor-items";
 import { api, press } from "../runtime";
 
 type Settings = { monitor?: string; label?: string; control?: MonitorKeyAction; input?: string };
@@ -47,16 +48,9 @@ export class MonitorKey extends SingletonAction<Settings> {
 		});
 	}
 
-	/** Feeds the monitor dropdown in the property inspector. */
+	/** Feeds the dropdowns in the property inspector. */
 	override async onSendToPlugin(ev: SendToPluginEvent<JsonValue, Settings>): Promise<void> {
-		const event = (ev.payload as JsonObject)?.event;
-		if (event !== "getMonitors") return;
-		try {
-			const monitors = await api.monitors();
-			await streamDeck.ui.sendToPropertyInspector({ event, items: monitors.map((m) => ({ label: m.name, value: String(m.id) })) });
-		} catch {
-			await streamDeck.ui.sendToPropertyInspector({ event, items: [{ label: "DisplayDeck is not running", value: "", disabled: true }] });
-		}
+		await answerMonitorDatasource((ev.payload as JsonObject)?.event);
 	}
 
 	private async paint(key: { setTitle(t: string): Promise<void>; setImage(i: string): Promise<void> }, settings: Settings): Promise<void> {

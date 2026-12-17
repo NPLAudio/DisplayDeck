@@ -13,23 +13,10 @@
 			<sdpi-textfield setting="label" placeholder="Shown on the key" maxlength="20"></sdpi-textfield>
 		</sdpi-item>
 		<sdpi-item label="Action">
-			<sdpi-select setting="control" default="input">
-				<option value="input">Switch input</option>
-				<option value="brightness-up">Brightness up</option>
-				<option value="brightness-down">Brightness down</option>
-				<option value="mute">Mute / unmute</option>
-				<option value="power-on">Wake</option>
-				<option value="power-off">Standby</option>
-			</sdpi-select>
+			<sdpi-select setting="control" datasource="getMonitorActions" default="input" hot-reload></sdpi-select>
 		</sdpi-item>
 		<sdpi-item label="Input">
-			<sdpi-select setting="input" placeholder="For Switch input">
-				<option value="15">DisplayPort 1</option>
-				<option value="16">DisplayPort 2</option>
-				<option value="17">HDMI 1</option>
-				<option value="18">HDMI 2</option>
-				<option value="27">USB-C</option>
-			</sdpi-select>
+			<sdpi-select setting="input" datasource="getMonitorInputs" placeholder="For Switch input" hot-reload></sdpi-select>
 		</sdpi-item>
 		<sdpi-item>
 			<details>
